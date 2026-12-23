@@ -1,0 +1,20 @@
+name: proof-b
+on: { push: { branches: ['proof/scout-1223-b'] } }
+permissions: { contents: read }
+jobs:
+  p:
+    strategy: { fail-fast: false, matrix: { os: [macos-latest, windows-latest] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with: { node-version: 26.15.1 }
+      - run: npm i -g pnpm@12.15.0 && pnpm install --frozen-lockfile --ignore-scripts --filter "{./apps/desktop}..."
+      - name: head
+        run: cd apps/desktop && node node_modules/vitest/vitest.mjs run electron/fs-ipc.test.ts electron/plugin-files.test.ts --reporter=verbose
+      - name: base
+        run: |
+          git fetch -q --depth=1 origin main && for f in fs-ipc plugin-files-ops; do git show FETCH_HEAD:apps/desktop/electron/$f.ts > apps/desktop/electron/$f.ts; done
+          cd apps/desktop && node node_modules/vitest/vitest.mjs run electron/fs-ipc.test.ts electron/plugin-files.test.ts --reporter=verbose || true
